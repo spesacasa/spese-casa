@@ -81,6 +81,7 @@ const rigaSpesa = s => `<div class="item"><div class="icon">${ICONE[s.categoria]
 const ora = new Date();
 const S = { anno: ora.getFullYear(), mese: ora.getMonth(), tipo: 'Variabile', membro: '', tab: 'aggiungi', sessioneScaduta: false };
 let giorno = oggi();
+let erroreSync = '';
 
 // ───────────────────────── Comunicazione ─────────────────────────
 async function api(azione, extra = {}) {
@@ -113,6 +114,7 @@ async function eseguiSync() {
   const auth = getAuth();
   if (!auth || S.sessioneScaduta || !navigator.onLine) return false;
   aggiornaStatoSync('Sincronizzazione…');
+  erroreSync = '';
   try {
     const invio = getOutbox().filter(o => !o.errore).slice(0, 50);
     const j = await api('SYNC', { operazioni: invio });
@@ -134,10 +136,12 @@ async function eseguiSync() {
     controllaNotifica();
 
     const falliti = j.risultati.filter(r => !r.ok);
+    if (falliti.length) erroreSync = falliti[0].errore;
     if (falliti.length) toast(`${falliti.length} registrazioni rifiutate: ${falliti[0].errore}`, 'error');
     else if (outbox.some(o => !o.errore)) return eseguiSync();
     return !falliti.length;
   } catch (e) {
+    erroreSync = e.name === 'AbortError' ? 'il server non risponde' : e.message;
     gestisciErrore(e);
     return false;
   }
@@ -519,6 +523,7 @@ function aggiornaStatoSync(testo) {
   if (!navigator.onLine) { colore = 'red'; label = `Offline: ${attesa} in coda`; }
   else if (S.sessioneScaduta) { colore = 'red'; label = `Accedi di nuovo: ${attesa} in coda`; }
   else if (typeof testo === 'string') { colore = 'yellow'; label = testo; }
+  else if (erroreSync) { colore = 'red'; label = `Errore: ${erroreSync} (${attesa} in coda)`; }
   else if (attesa) { colore = 'yellow'; label = `${attesa} registrazioni da inviare`; }
   else if (!ls.get('ultimo_sync')) { colore = 'yellow'; label = 'Non ancora sincronizzato'; }
   $('sync-dot').className = `dot ${colore}-bg`;
@@ -647,7 +652,7 @@ function collegaEventi() {
       renderImpostazioni();
     } else if ('membro' in d) { S.membro = d.membro; renderImpostazioni(); }
     else if (d.scarta) { ls.set('v4_outbox', getOutbox().filter(o => o.id !== d.scarta)); render(); }
-    else if ('sync' in d) sincronizza().then(ok => toast(ok ? '✅ Dati aggiornati' : 'Sincronizzazione non riuscita', ok ? '' : 'error'));
+    else if ('sync' in d) sincronizza().then(ok => toast(ok ? '✅ Dati aggiornati' : 'Sincronizzazione non riuscita: ' + (erroreSync || (navigator.onLine ? 'accedi di nuovo' : 'sei offline')), ok ? '' : 'error'));
   });
 
   invio('form-spesa', salvaSpesa);
