@@ -1,5 +1,5 @@
 const PREFISSO = 'spese-casa-';
-const CACHE = PREFISSO + 'v4.0.0'; // cambiare a ogni rilascio
+const CACHE = PREFISSO + 'v4.1.0'; // cambiare a ogni rilascio
 const BASE = ['./', 'index.html', 'style.css', 'app.js', 'manifest.json'];
 const ICONE = ['icon-192.png', 'icon-512.png'];
 

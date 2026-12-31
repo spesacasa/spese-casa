@@ -104,3 +104,8 @@ canvas{display:block;width:100%;height:200px}
 .sync-row{display:flex;align-items:center;gap:8px;margin-bottom:10px;font-size:13px}
 .dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+dialog{margin:auto;width:min(440px,calc(100% - 24px));max-height:calc(100dvh - 24px);background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:16px;margin-bottom:12px}
+.item[data-id]{cursor:pointer}

@@ -4,10 +4,10 @@
 const GOOGLE_CLIENT_ID = '1043354281348-bb0d087bnj9ef8o822aij0isv2v1foir.apps.googleusercontent.com';
 const MESI = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const COLORI = ['#4f8ef7','#4caf7d','#f74f6e','#f7c94f','#a855f7','#f97316','#06b6d4','#ec4899','#84cc16','#14b8a6'];
-const ICONE = {'Alimentari':'🛒','Ristoranti/Bar':'🍕','Trasporti':'🚌','Carburante':'⛽','Abbigliamento':'👕','Salute/Farmacia':'💊','Svago/Hobby':'🎮','Casa/Manutenzione':'🔧','Vacanze':'✈️','Regali':'🎁','Istruzione':'📚','Sport':'⚽','Tecnologia':'💻','Mutuo/Affitto':'🏠','Utenze (luce/gas/acqua)':'💡','Internet/Telefono':'📶','Assicurazioni':'🛡️','Abbonamenti':'📺','Palestra':'🏋️'};
+const ICONE = {'Alimentari':'🛒','Ristoranti/Bar':'🍕','Trasporti':'🚌','Carburante':'⛽','Abbigliamento':'👕','Salute/Farmacia':'💊','Svago/Hobby':'🎮','Casa/Manutenzione':'🔧','Vacanze':'✈️','Regali':'🎁','Istruzione':'📚','Sport':'⚽','Tecnologia':'💻','Mutuo':'🏠','Utenze (luce/gas/acqua)':'💡','Internet/Telefono':'📶','Assicurazioni':'🛡️','Abbonamenti':'📺','Palestra':'🏋️'};
 const RUOLI = { admin: '👑 Admin', membro: '👤 Membro', readonly: '👁️ Sola lettura' };
 const IMPOSTAZIONI_BASE = {
-  CategorieFisse: ['Mutuo/Affitto','Utenze (luce/gas/acqua)','Internet/Telefono','Assicurazioni','Abbonamenti','Rette scolastiche','Palestra','Altro fisso'],
+  CategorieFisse: ['Mutuo','Utenze (luce/gas/acqua)','Internet/Telefono','Assicurazioni','Abbonamenti','Rette scolastiche','Palestra','Altro fisso'],
   CategorieVariabili: ['Alimentari','Ristoranti/Bar','Trasporti','Carburante','Abbigliamento','Salute/Farmacia','Svago/Hobby','Casa/Manutenzione','Vacanze','Regali','Istruzione','Sport','Tecnologia','Altro variabile'],
   Metodi: ['Carta di debito','Carta di credito','Contanti','Bonifico','PayPal','Satispay'],
   TipiEntrata: ['Stipendio','Freelance/Consulenza','Bonus','Affitto percepito','Altro'],
@@ -72,7 +72,7 @@ function toast(msg, tipo = '') {
 }
 
 const vuoto = testo => `<div class="empty">${testo}</div>`;
-const rigaSpesa = s => `<div class="item"><div class="icon">${ICONE[s.categoria] || '🏷️'}</div>
+const rigaSpesa = (s, modificabile) => `<div class="item"${modificabile ? ` data-id="${esc(s.id)}" role="button" tabindex="0"` : ''}><div class="icon">${ICONE[s.categoria] || '🏷️'}</div>
   <div class="info"><div class="title">${esc(s.descrizione || s.categoria)}</div>
   <div class="meta">${fmtData(s.data)} · ${esc(s.chi)} · ${esc(s.categoria)}${s.metodo ? ' · ' + esc(s.metodo) : ''}</div></div>
   <div class="amount">${fmt(s.importo)}</div></div>`;
@@ -355,7 +355,7 @@ function renderRiepilogo() {
     return `<details data-membro="${esc(k)}"${aperti.has(k) ? ' open' : ''}><summary><div class="item">
       <div class="icon">${esc(k.slice(0, 2).toUpperCase())}</div>
       <div class="info"><div class="title">${esc(k)}</div><div class="meta">${sue.length} spese · tocca per i dettagli</div></div>
-      <div class="amount">${fmt(v)}</div></div></summary><div class="detail">${sue.map(rigaSpesa).join('')}</div></details>`;
+      <div class="amount">${fmt(v)}</div></div></summary><div class="detail">${sue.map(s => rigaSpesa(s)).join('')}</div></details>`;
   }).join('') || vuoto('Nessun dato');
 
   const ultimo = ls.get('ultimo_sync');
@@ -381,7 +381,9 @@ function renderLista() {
     .sort((a, b) => b.data.localeCompare(a.data));
   $('mese-nav').classList.toggle('hidden', Boolean(filtrata));
   $('lista-titolo').textContent = filtrata ? `${lista.length} risultati, totale ${fmt(somma(lista))}` : 'Spese del mese';
-  $('lista-spese').innerHTML = lista.slice(0, 300).map(rigaSpesa).join('') || vuoto('Nessuna spesa trovata');
+  const admin = getAuth()?.ruolo === 'admin';
+  $('hint-modifica').classList.toggle('hidden', !admin || !lista.length);
+  $('lista-spese').innerHTML = lista.slice(0, 300).map(s => rigaSpesa(s, admin)).join('') || vuoto('Nessuna spesa trovata');
 }
 
 // ───────────────────────── Grafici ─────────────────────────
@@ -513,6 +515,61 @@ function salvaEntrata(ev) {
     note: $('entrata-note').value.trim(), importo,
   });
   if (ok) { $('entrata-importo').value = ''; $('entrata-note').value = ''; }
+}
+
+// ───────────────────────── Modifica (solo admin) ─────────────────────────
+let inModifica = null;
+
+function apriModifica(id) {
+  const s = getSpese().find(x => x.id === id);
+  if (!s || getAuth()?.ruolo !== 'admin') return toast('Premi Aggiorna e riprova', 'warning');
+  inModifica = { ...s };
+  const imp = getImpostazioni();
+  // Il valore attuale resta selezionabile anche se non è più in elenco
+  const scelte = (id, lista, valore) => {
+    opzioni($(id), [...new Set([...lista, valore].filter(Boolean))]);
+    $(id).value = valore;
+  };
+  $('mod-importo').value = String(s.importo).replace('.', ',');
+  $('mod-data').value = s.data;
+  $('mod-tipo').value = s.tipo === 'Fissa' ? 'Fissa' : 'Variabile';
+  scelte('mod-categoria', [...imp.CategorieFisse, ...imp.CategorieVariabili], s.categoria);
+  scelte('mod-chi', [...imp.Membri, 'Comune'], s.chi);
+  scelte('mod-metodo', imp.Metodi, s.metodo);
+  $('mod-descrizione').value = s.descrizione;
+  $('dialogo').showModal();
+}
+
+async function inviaCorrezione(tipo, dati) {
+  if (!navigator.onLine) return toast('Per modificare serve la connessione', 'error');
+  $('dialogo').close();
+  // Se la spesa è ancora in coda, prima va inviata
+  await sincronizza();
+  if (getOutbox().some(o => o.id === dati.id)) return toast('Spesa non ancora inviata: riprova tra poco', 'warning');
+  const id = nuovoId();
+  if (!ls.set('v4_outbox', [...getOutbox(), { id, tipo, dati }])) return;
+  await sincronizza();
+  const rimasta = getOutbox().find(o => o.id === id);
+  if (!rimasta) toast(tipo === 'ELIMINA' ? '🗑️ Spesa eliminata' : '✅ Spesa modificata');
+  else toast(rimasta.errore || 'Non ancora applicata: verrà ritentata', rimasta.errore ? 'error' : 'warning');
+}
+
+function salvaModifica() {
+  const importo = leggiImporto($('mod-importo').value);
+  if (!(importo > 0)) return toast('Inserisci un importo valido', 'error');
+  if (!$('mod-data').value) return toast('Inserisci la data', 'error');
+  inviaCorrezione('MODIFICA', {
+    id: inModifica.id, importo, data: $('mod-data').value, tipo: $('mod-tipo').value,
+    categoria: $('mod-categoria').value, chi: $('mod-chi').value, metodo: $('mod-metodo').value,
+    descrizione: $('mod-descrizione').value.trim() || $('mod-categoria').value,
+  });
+}
+
+function eliminaSpesa() {
+  const s = inModifica;
+  if (confirm(`Eliminare "${s.descrizione}" da ${fmt(s.importo)}? Non si può annullare.`)) {
+    inviaCorrezione('ELIMINA', { id: s.id, descrizione: s.descrizione, importo: s.importo });
+  }
 }
 
 // ───────────────────────── Stato sync e notifiche ─────────────────────────
@@ -666,6 +723,15 @@ function collegaEventi() {
   });
   invio('form-email', () => { ls.set('emailReport', $('cfg-email').value.trim()); toast('✅ Email salvata'); });
 
+  invio('form-modifica', salvaModifica);
+  click('btn-elimina', eliminaSpesa);
+  click('btn-annulla', () => $('dialogo').close());
+  const apri = e => {
+    const riga = e.target.closest('[data-id]');
+    if (riga && (e.type === 'click' || e.key === 'Enter')) apriModifica(riga.dataset.id);
+  };
+  $('lista-spese').addEventListener('click', apri);
+  $('lista-spese').addEventListener('keydown', apri);
   click('btn-notifiche', toggleNotifiche);
   click('btn-csv-spese', esportaSpese);
   click('btn-csv-entrate', esportaEntrate);

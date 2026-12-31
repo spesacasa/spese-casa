@@ -162,7 +162,7 @@
         </div>
         <div class="muted small hint">Con un filtro attivo la ricerca include tutti i mesi.</div>
       </div>
-      <div class="card"><h2 id="lista-titolo"></h2><div id="lista-spese"></div></div>
+      <div class="card"><h2 id="lista-titolo"></h2><div class="muted small hidden" id="hint-modifica">Tocca una spesa per modificarla o eliminarla.</div><div id="lista-spese"></div></div>
     </section>
 
     <section id="tab-storico" class="hidden">
@@ -206,12 +206,30 @@
         <h2>⚙️ Impostazioni</h2>
         <label class="form-label" for="cfg-url">URL dello script</label>
         <div class="row"><input class="input" id="cfg-url" type="url"><button class="btn btn-primary btn-sm">Salva</button></div>
-        <div class="split muted small hint"><span id="cfg-count"></span><span>Versione 4.0.0</span></div>
+        <div class="split muted small hint"><span id="cfg-count"></span><span>Versione 4.1.0</span></div>
       </form>
       <button class="btn btn-danger" id="btn-logout">↩ Esci dall'account</button>
     </section>
   </div>
 </div>
+
+<dialog id="dialogo" aria-labelledby="mod-titolo">
+  <form id="form-modifica" novalidate>
+    <h2 id="mod-titolo">✏️ Modifica spesa</h2>
+    <div class="grid-2">
+      <div class="form-group"><label class="form-label" for="mod-importo">Importo (€)</label><input class="input" id="mod-importo" inputmode="decimal" autocomplete="off"></div>
+      <div class="form-group"><label class="form-label" for="mod-data">Data</label><input class="input" id="mod-data" type="date"></div>
+      <div class="form-group"><label class="form-label" for="mod-tipo">Tipo</label><select class="input" id="mod-tipo"><option>Variabile</option><option>Fissa</option></select></div>
+      <div class="form-group"><label class="form-label" for="mod-categoria">Categoria</label><select class="input" id="mod-categoria"></select></div>
+      <div class="form-group"><label class="form-label" for="mod-chi">Chi</label><select class="input" id="mod-chi"></select></div>
+      <div class="form-group"><label class="form-label" for="mod-metodo">Metodo</label><select class="input" id="mod-metodo"></select></div>
+    </div>
+    <div class="form-group"><label class="form-label" for="mod-descrizione">Descrizione</label><input class="input" id="mod-descrizione" maxlength="200"></div>
+    <button class="btn btn-primary">💾 Salva modifiche</button>
+    <button type="button" class="btn btn-danger" id="btn-elimina">🗑️ Elimina spesa</button>
+    <button type="button" class="btn btn-ghost" id="btn-annulla">Annulla</button>
+  </form>
+</dialog>
 
 <div id="toast" role="status" aria-live="polite"></div>
 </body>
